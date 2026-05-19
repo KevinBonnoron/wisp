@@ -1,0 +1,10 @@
+{
+  "$schema": "https://raw.githubusercontent.com/wisp-hq/apps/main/wisp.schema.json",
+  "slug": "cura",
+  "name": "Cura",
+  "description": "Ultimaker Cura — 3D printer slicer.",
+  "image": "lscr.io/linuxserver/cura:latest",
+  "icon": "icon.svg",
+  "mountFields": [],
+  "defaultEnvVars": { "TZ": "Europe/Paris" }
+}
