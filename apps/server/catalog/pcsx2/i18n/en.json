@@ -1,0 +1,8 @@
+{
+  "description": "PlayStation 2 emulator. Needs the BIOS of a console.",
+  "volumes": {
+    "config": "Settings and saves",
+    "roms": "ROMs",
+    "bios": "PlayStation 2 BIOS"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "description": "Linux game launcher with the Wine stack preinstalled.",
+  "volumes": {
+    "config": "Account & settings",
+    "games": "Games library"
+  }
+}

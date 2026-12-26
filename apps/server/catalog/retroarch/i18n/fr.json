@@ -1,0 +1,8 @@
+{
+  "description": "Émulateur multi-système pour les jeux rétro.",
+  "volumes": {
+    "config": "Réglages et sauvegardes",
+    "roms": "ROMs",
+    "assets": "Cœurs et fichiers système de RetroArch"
+  }
+}

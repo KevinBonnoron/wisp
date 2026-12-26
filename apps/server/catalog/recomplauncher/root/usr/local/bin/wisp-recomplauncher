@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stands in for /usr/bin/recomplauncher: each user's autostart is copied once, then never updated.
+exec /usr/bin/recomplauncher.real ${WISP_BIG_PICTURE:+--bigpicture} "$@"

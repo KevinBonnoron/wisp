@@ -1,0 +1,6 @@
+{
+  "ps2": {
+    "launcher": "pcsx2",
+    "extensions": [".m3u", ".chd", ".iso", ".cso", ".zso", ".bin"]
+  }
+}

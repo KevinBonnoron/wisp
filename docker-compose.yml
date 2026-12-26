@@ -1,0 +1,39 @@
+name: wisp
+
+# Dev/demo stack, built from source. Reach the UI at http://localhost:8080.
+services:
+  launcher:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+    image: wisp-launcher:dev
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      XKBLAYOUT: ${XKBLAYOUT:-}
+      XKBVARIANT: ${XKBVARIANT:-}
+      XKBMODEL: ${XKBMODEL:-}
+      GPU: ${GPU:-}
+      PB_SUPERUSER_EMAIL: ${PB_SUPERUSER_EMAIL:-admin@wisp.local}
+      PB_SUPERUSER_PASSWORD: ${PB_SUPERUSER_PASSWORD:-changeme123}
+      # A TURN relay lets each device choose "Away" in the session menu.
+      SELKIES_TURN_HOST: ${SELKIES_TURN_HOST:-}
+      SELKIES_TURN_PORT: ${SELKIES_TURN_PORT:-}
+      SELKIES_TURN_SHARED_SECRET: ${SELKIES_TURN_SHARED_SECRET:-}
+      SELKIES_STUN_HOST: ${SELKIES_STUN_HOST:-}
+      SELKIES_STUN_PORT: ${SELKIES_STUN_PORT:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./pb_data:/app/pb_data
+      - ./data:/data
+    networks:
+      - wisp
+    ports:
+      - "8080:8080"
+    security_opt:
+      - seccomp:unconfined
+      - apparmor:unconfined
+    shm_size: "2gb"
+    restart: unless-stopped
+
+networks:
+  wisp:

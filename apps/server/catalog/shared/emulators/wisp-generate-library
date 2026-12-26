@@ -1,0 +1,336 @@
+#!/usr/bin/env bash
+# Scan WISP_ROMS_DIR for ROMs and emit a library.json conforming to wisp's
+# library-file shortcuts provider. The script's job is intentionally small:
+# enumerate the files on disk, hash each one, and write a JSON manifest. All
+# metadata enrichment (Screenscraper, thumbnails, regional alternatives) is
+# wisp's responsibility — it reads the manifest and queues whatever lookups
+# it needs against the hashes we emit.
+#
+# Two phases (the boundary mostly matters for UX):
+#   1. Publish all shortcuts, including any still-valid cached hashes.
+#   2. Save each new fingerprint before moving on: closing the emulator stops the scan.
+#
+# Cache layout (single JSON at WISP_LIBRARY_CACHE), keyed by the shortcut's ROM
+# path. We track stats for both the shortcut file itself and the resolved data
+# file (the actual binary content we hash), so editing the .m3u/.cue to point
+# at a different disc image correctly invalidates the cached hashes.
+#   {
+#     "<shortcut-path>": {
+#       "romSize": N, "romMtime": N,
+#       "dataPath": "<abs-path>", "dataSize": N, "dataMtime": N,
+#       "crc32": "...", "md5": "...", "sha1": "..."
+#     }
+#   }
+set -euo pipefail
+
+CONFIG_PATH="${WISP_LIBRARY_CONFIG:-/etc/wisp/library-config.json}"
+ROMS_DIR="${WISP_ROMS_DIR:-/roms}"
+OUTPUT_PATH="${WISP_LIBRARY_OUTPUT:-/config/.local/share/wisp/library.json}"
+CACHE_PATH="${WISP_LIBRARY_CACHE:-/config/.cache/wisp/library-hashes.json}"
+
+mkdir -p "$(dirname "$OUTPUT_PATH")" "$(dirname "$CACHE_PATH")"
+
+# Another session may be publishing the same manifest and hash cache.
+exec 9<"$(dirname "$OUTPUT_PATH")"
+flock 9
+
+cache='{}'
+if [ -f "$CACHE_PATH" ] && [ ! -L "$CACHE_PATH" ]; then
+  cache=$(cat "$CACHE_PATH")
+fi
+
+write_library() {
+  local tmp
+  tmp=$(mktemp "${OUTPUT_PATH}.XXXXXX")
+  jq '{version:1, shortcuts:.}' <<< "$shortcuts" > "$tmp"
+  mv -T "$tmp" "$OUTPUT_PATH"
+}
+
+write_cache() {
+  local tmp
+  tmp=$(mktemp "${CACHE_PATH}.XXXXXX")
+  echo "$cache" > "$tmp" && mv -T "$tmp" "$CACHE_PATH"
+}
+
+shortcuts="[]"
+if [ ! -d "$ROMS_DIR" ] || [ ! -f "$CONFIG_PATH" ]; then
+  echo "wisp-generate-library: missing ROM folder or system configuration" >&2
+  exit 1
+fi
+
+# Single-system configs (eden, azahar, …) scan $ROMS_DIR directly; multi-system
+# configs (retroarch) scan $ROMS_DIR/<system_id> per system, because file
+# extensions overlap across cores (.zip matches NES/SNES/MD/…) and the
+# directory layout is the only way to disambiguate.
+num_systems=$(jq -r 'length' "$CONFIG_PATH")
+
+tasks=()
+
+# Per-app extension point: if an emulator app ships /etc/wisp/title-id-extractor,
+# we invoke it for each ROM to enrich the entry with a stable game identifier
+# (Nintendo "Title ID", Switch "Application ID", etc.). Wisp consumes this for
+# its mods feature. Contract:
+#   args:    <system_id> <rom_path>
+#   stdout:  the title id (empty if unknown)
+#   exit:    always 0 (errors mean "no id", not "failure")
+# The shared script stays agnostic; each app owns its own extraction logic with
+# whatever tools, caches, or keys are appropriate to that emulator.
+TITLE_ID_EXTRACTOR="${WISP_TITLE_ID_EXTRACTOR:-/etc/wisp/title-id-extractor}"
+
+extract_title_id() {
+  local system_id="$1"
+  local rom="$2"
+  [ -x "$TITLE_ID_EXTRACTOR" ] || return 0
+  "$TITLE_ID_EXTRACTOR" "$system_id" "$rom" 2>/dev/null || true
+}
+
+build_find_predicates() {
+  # Translate `[".nes",".zip"]` into `-iname '*.nes' -o -iname '*.zip'`.
+  # `-iname` is POSIX find, unlike `-regex` flavours which differ across
+  # GNU/BSD/busybox — portable for any LSIO base we may end up on.
+  local exts_json="$1"
+  local first=1
+  while IFS= read -r ext; do
+    [ -z "$ext" ] && continue
+    if [ "$first" -eq 1 ]; then
+      printf -- '-iname\n*.%s\n' "$ext"
+      first=0
+    else
+      printf -- '-o\n-iname\n*.%s\n' "$ext"
+    fi
+  done < <(jq -r '.[] | ltrimstr(".")' <<< "$exts_json")
+}
+
+rom_name() {
+  local rom="$1" game_dir
+  name="${rom##*/}"
+  label="${name%.*}"
+  if [ -n "$entrypoint" ] && [[ "${rom,,}" == */"$entrypoint" ]]; then
+    game_dir="${rom:0:${#rom}-${#entrypoint}-1}"
+    label="${game_dir##*/}"
+    name="$label/$entrypoint"
+  fi
+}
+
+while IFS= read -r system_id; do
+  [ -z "$system_id" ] && continue
+  cfg=$(jq -e --arg id "$system_id" '.[$id]' "$CONFIG_PATH" 2>/dev/null) || continue
+
+  launcher=$(jq -r '.launcher // "retroarch"' <<< "$cfg")
+  core=$(jq -r '.core // ""' <<< "$cfg")
+  entrypoint=$(jq -r '.directoryEntry // ""' <<< "$cfg")
+  exts=$(jq -c '.extensions' <<< "$cfg")
+  if [ "$num_systems" -eq 1 ]; then
+    system_dir="$ROMS_DIR"
+  else
+    system_dir="${ROMS_DIR}/${system_id}"
+  fi
+  [ ! -d "$system_dir" ] && continue
+
+  mapfile -t find_preds < <(build_find_predicates "$exts")
+  [ "${#find_preds[@]}" -eq 0 ] && continue
+  if [ -n "$entrypoint" ]; then
+    find_preds+=(-o -ipath "*/$entrypoint")
+  fi
+
+  # Explicit unset before declare — `declare -A foo=()` in a loop body doesn't
+  # reliably clear an existing global; stale entries leak between iterations.
+  unset ext_prio excluded best_path best_prio
+  declare -A ext_prio=()
+  prio_idx=0
+  while IFS= read -r ext; do
+    [ -z "$ext" ] && continue
+    ext_prio["$ext"]=$prio_idx
+    prio_idx=$((prio_idx + 1))
+  done < <(jq -r '.[] | ltrimstr(".") | ascii_downcase' <<< "$exts")
+
+  # Pre-pass: read every .m3u under this system dir and collect the files it
+  # references. The standard multi-disc layout — Mario.m3u points at
+  # "Mario - Disc 1.cue", "Mario - Disc 2.cue" — should surface once (the m3u),
+  # not once per disc.
+  declare -A excluded=()
+  while IFS= read -r -d '' m3u; do
+    m3u_dir=$(dirname "$m3u")
+    while IFS= read -r ref || [ -n "$ref" ]; do
+      ref="${ref%$'\r'}"
+      ref="${ref#"${ref%%[![:space:]]*}"}"
+      ref="${ref%"${ref##*[![:space:]]}"}"
+      [ -z "$ref" ] && continue
+      [[ "$ref" == \#* ]] && continue
+      if [[ "$ref" == /* ]]; then
+        abs="$ref"
+      else
+        abs="${m3u_dir}/${ref}"
+      fi
+      excluded["$abs"]=1
+    done < "$m3u"
+  done < <(find "$system_dir" -type f -iname '*.m3u' -print0)
+
+  # Scan + dedupe by stem (filename without extension, case-insensitive).
+  # Highest-priority extension wins — order in library-config.json drives this.
+  declare -A best_path=()
+  declare -A best_prio=()
+
+  while IFS= read -r -d '' rom; do
+    [ -n "${excluded[$rom]:-}" ] && continue
+
+    rom_name "$rom"
+    ext_lower="${name##*.}"
+    ext_lower="${ext_lower,,}"
+    stem_key="${label,,}"
+    prio="${ext_prio[$ext_lower]:-999}"
+
+    current_prio="${best_prio[$stem_key]:-9999}"
+    if [ "$prio" -lt "$current_prio" ]; then
+      best_path["$stem_key"]="$rom"
+      best_prio["$stem_key"]="$prio"
+    fi
+  done < <(find "$system_dir" -type f \( "${find_preds[@]}" \) -print0)
+
+  [ "${#best_path[@]}" -eq 0 ] && continue
+
+  while IFS= read -r rom; do
+    [ -z "$rom" ] && continue
+    rom_name "$rom"
+
+    if [ "$launcher" = "retroarch" ] && [ -n "$core" ]; then
+      lp=$(jq -nc --arg l "$launcher" --arg c "$core" --arg p "$rom" \
+        '{LAUNCHER: $l, RETROARCH_CORE: $c, SHORTCUT_PATH: $p}')
+    else
+      lp=$(jq -nc --arg l "$launcher" --arg p "$rom" \
+        '{LAUNCHER: $l, SHORTCUT_PATH: $p}')
+    fi
+
+    # externalId is the canonical game identifier when we can extract one
+    # (Title ID / Application ID for Nintendo platforms). When extraction
+    # isn't possible yet (no extractor hook, emulator cache not populated,
+    # keys missing, ...), fall back to "<system>:<filename>" — unique enough
+    # to drive the UI, and replaced in place once enrichment succeeds.
+    title_id=$(extract_title_id "$system_id" "$rom")
+    eid="${title_id:-${system_id}:${name}}"
+
+    entry=$(jq -nc \
+      --arg eid "$eid" \
+      --arg label "$label" \
+      --arg platform "$system_id" \
+      --argjson lp "$lp" \
+      '{externalId: $eid, name: $label, launchParams: $lp, metadata: {platform: $platform}}')
+
+    shortcuts=$(jq -c --argjson e "$entry" '. + [$e]' <<< "$shortcuts")
+    tasks+=("$rom")
+  done < <(printf '%s\n' "${best_path[@]}" | sort)
+done < <(jq -r 'keys[]' "$CONFIG_PATH")
+
+# resolve_data_file follows .m3u and .cue indirection so the hash we compute
+# matches what metadata DBs like Screenscraper actually index (the disc image,
+# not the playlist or cuesheet text). Falls back to the input path when there's
+# nothing to resolve or the resolution fails.
+resolve_data_file() {
+  local file="$1"
+  local dir
+  dir=$(dirname "$file")
+  local ext="${file##*.}"
+  ext="${ext,,}"
+
+  case "$ext" in
+    m3u)
+      local first
+      first=$(grep -Ev '^[[:space:]]*(#|$)' "$file" 2>/dev/null | head -1 | tr -d '\r')
+      first="${first#"${first%%[![:space:]]*}"}"
+      first="${first%"${first##*[![:space:]]}"}"
+      if [ -n "$first" ]; then
+        if [[ "$first" == /* ]]; then
+          [ -f "$first" ] && resolve_data_file "$first" && return
+        else
+          [ -f "${dir}/${first}" ] && resolve_data_file "${dir}/${first}" && return
+        fi
+      fi
+      echo "$file"
+      ;;
+    cue)
+      local first
+      first=$(grep -iE '^[[:space:]]*FILE[[:space:]]+"' "$file" 2>/dev/null \
+        | head -1 \
+        | sed -E 's/^[[:space:]]*FILE[[:space:]]+"([^"]+)".*/\1/i' \
+        | tr -d '\r')
+      if [ -n "$first" ]; then
+        if [[ "$first" == /* ]]; then
+          [ -f "$first" ] && { echo "$first"; return; }
+        else
+          [ -f "${dir}/${first}" ] && { echo "${dir}/${first}"; return; }
+        fi
+      fi
+      echo "$file"
+      ;;
+    gdi)
+      # GDI: line 1 is track count, each subsequent line has the filename as the
+      # second-to-last (or quoted) field. Pick the first binary track we see.
+      local first
+      first=$(awk 'NR > 1 {
+        for (i = 1; i <= NF; i++) {
+          if (tolower($i) ~ /\.(bin|raw|iso|img)"?$/) {
+            gsub(/"/, "", $i); print $i; exit
+          }
+        }
+      }' "$file" 2>/dev/null | tr -d '\r')
+      if [ -n "$first" ]; then
+        if [[ "$first" == /* ]]; then
+          [ -f "$first" ] && { echo "$first"; return; }
+        else
+          [ -f "${dir}/${first}" ] && { echo "${dir}/${first}"; return; }
+        fi
+      fi
+      echo "$file"
+      ;;
+    *)
+      echo "$file"
+      ;;
+  esac
+}
+
+apply_hashes() {
+  shortcuts=$(jq -c --argjson i "$1" --argjson hashes "$2" '.[$i].metadata += $hashes' <<< "$shortcuts")
+}
+
+pending=()
+declare -a data_files stats
+for i in "${!tasks[@]}"; do
+  rom="${tasks[$i]}"
+  data=$(resolve_data_file "$rom")
+  [ -f "$data" ] && [ -f "$rom" ] || continue
+  read -r rom_size rom_mtime < <(stat -c '%s %Y' "$rom")
+  if [ "$data" = "$rom" ]; then
+    data_size=$rom_size
+    data_mtime=$rom_mtime
+  else
+    read -r data_size data_mtime < <(stat -c '%s %Y' "$data")
+  fi
+  stamp=$(jq -nc --arg dp "$data" --argjson rs "$rom_size" --argjson rt "$rom_mtime" \
+    --argjson ds "$data_size" --argjson dt "$data_mtime" \
+    '{romSize:$rs, romMtime:$rt, dataPath:$dp, dataSize:$ds, dataMtime:$dt}')
+  cached=$(jq -c --arg p "$rom" --argjson stamp "$stamp" \
+    '.[$p] | select(.sha1 != null and .sha1 != "" and del(.crc32,.md5,.sha1) == $stamp) | {crc32,md5,sha1}' <<< "$cache")
+  if [ -n "$cached" ]; then
+    apply_hashes "$i" "$cached"
+  else
+    pending+=("$i")
+    data_files[i]=$data
+    stats[i]=$stamp
+  fi
+done
+
+write_library
+echo "wisp-generate-library: ${#tasks[@]} shortcuts, ${#pending[@]} to hash"
+
+for i in "${pending[@]}"; do
+  if ! read -r crc32 md5 sha1 < <(rhash --printf='%C\t%M\t%H\n' "${data_files[i]}"); then
+    echo "wisp-generate-library: cannot hash ${data_files[i]}" >&2
+    continue
+  fi
+  hashes=$(jq -nc --arg c "${crc32^^}" --arg m "${md5^^}" --arg s "${sha1^^}" '{crc32:$c, md5:$m, sha1:$s}')
+  cache=$(jq -c --arg p "${tasks[i]}" --argjson stamp "${stats[i]}" --argjson hashes "$hashes" \
+    '.[$p] = $stamp + $hashes' <<< "$cache")
+  write_cache
+  apply_hashes "$i" "$hashes"
+  write_library
+done

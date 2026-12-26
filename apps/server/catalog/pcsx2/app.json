@@ -1,0 +1,38 @@
+{
+  "$schema": "../app.schema.json",
+  "schemaVersion": 1,
+  "version": "0.0.1",
+  "name": "PCSX2",
+  "category": "emulator",
+  "container": {
+    "image": "ghcr.io/kevinbonnoron/wisp/pcsx2:latest"
+  },
+  "volumes": {
+    "config": {
+      "scope": "perUser",
+      "containerPath": "/config"
+    },
+    "roms": {
+      "scope": "shared",
+      "hostPath": "roms",
+      "containerPath": "/roms"
+    },
+    "bios": {
+      "scope": "shared",
+      "hostPath": "bios/ps2",
+      "containerPath": "/bios",
+      "files": {
+        "bios": {
+          "path": "bios.bin",
+          "required": true,
+          "maxBytes": 16777216
+        }
+      }
+    }
+  },
+  "features": {
+    "shortcuts": {
+      "provider": "library-file"
+    }
+  }
+}

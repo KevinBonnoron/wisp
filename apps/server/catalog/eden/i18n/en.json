@@ -1,0 +1,8 @@
+{
+  "description": "Nintendo Switch emulator.",
+  "volumes": {
+    "shared-keys": "Shared keys for Eden and Eden NX2",
+    "config": "Settings and saves",
+    "roms": "ROMs"
+  }
+}

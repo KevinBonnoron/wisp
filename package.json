@@ -1,0 +1,28 @@
+{
+  "name": "wisp",
+  "version": "0.5.0",
+  "private": true,
+  "author": "Kevin Bonnoron",
+  "description": "Selkies launcher — a multi-user front-end for containerised desktop apps",
+  "homepage": "https://github.com/KevinBonnoron/wisp",
+  "license": "MIT",
+  "packageManager": "bun@1.4.4",
+  "workspaces": [
+    "./apps/client",
+    "./apps/website"
+  ],
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "typescript": "7.1.2"
+  },
+  "overrides": {
+    "@tanstack/db": "1.0.0-rc.1.10",
+    "vue": "^3.5.48",
+    "vitepress": {
+      "vite": "^6.4.6"
+    }
+  },
+  "patchedDependencies": {
+    "pocketbase-db-collection@0.3.0": "patches/pocketbase-db-collection@0.3.0.patch"
+  }
+}

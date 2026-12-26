@@ -1,0 +1,29 @@
+#!/bin/bash
+
+data="${HOME}/.config/PCSX2"
+mkdir -p "$data/inis" "$data/bios"
+if [ ! -f "$data/inis/PCSX2.ini" ]; then
+  cp /defaults/PCSX2.ini "$data/inis/PCSX2.ini"
+fi
+
+# PCSX2 writes the console's settings next to its BIOS, and /bios is read-only.
+find /bios -maxdepth 1 -type f ! -iname '*.nvm' ! -iname '*.mec' -exec ln -sft "$data/bios" {} +
+
+nohup /usr/local/bin/wisp-generate-library > /tmp/wisp-library.log 2>&1 &
+
+# On Wayland, PCSX2 shows a black window instead of the game in fullscreen.
+export QT_QPA_PLATFORM=xcb
+
+game="${SHORTCUT_PATH:-}"
+# PCSX2 can't open playlists: start on the first disc.
+if [[ "${game,,}" == *.m3u ]]; then
+  disc=$(awk '!/^[[:space:]]*(#|$)/ { sub(/\r$/, ""); print; exit }' "$game")
+  [[ "$disc" == /* ]] || disc="$(dirname "$game")/$disc"
+  game="$disc"
+fi
+
+if [ -n "$game" ]; then
+  exec /usr/games/pcsx2-qt -fullscreen -- "$game"
+fi
+
+exec /usr/games/pcsx2-qt

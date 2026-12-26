@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wisp</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0b0d; color: #eee; font: 16px/1.5 system-ui, sans-serif; }
+      form { width: min(26rem, calc(100vw - 4rem)); display: grid; gap: 1rem; }
+      h1 { margin: 0; font-size: 1.75rem; }
+      label { color: #a1a1aa; }
+      input, button { font: inherit; padding: .75rem 1rem; border-radius: .75rem; border: 1px solid #2a2a31; }
+      input { background: #16161a; color: inherit; }
+      button { background: #eee; color: #0b0b0d; font-weight: 600; cursor: pointer; }
+      button:disabled { opacity: .5; cursor: progress; }
+      input:focus-visible, button:focus-visible { outline: 2px solid #8b8bf5; outline-offset: 2px; }
+      #error { margin: 0; min-height: 3em; color: #f87171; overflow-wrap: anywhere; }
+    </style>
+  </head>
+  <body>
+    <form id="form">
+      <h1>Wisp</h1>
+      <label for="address">Address of your wisp server</label>
+      <input id="address" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="wisp.example.com" required />
+      <button id="submit" type="submit"></button>
+      <p id="error" role="alert"></p>
+    </form>
+    <script>
+      const messages = {
+        en: { label: 'Address of your wisp server', connect: 'Connect', connecting: 'Connecting…', unreachable: 'Cannot reach this server.' },
+        fr: { label: 'Adresse de votre serveur wisp', connect: 'Se connecter', connecting: 'Connexion…', unreachable: 'Serveur injoignable.' },
+      };
+      const locale = navigator.language.startsWith('fr') ? 'fr' : 'en';
+      const t = messages[locale];
+      const form = document.getElementById('form');
+      const address = document.getElementById('address');
+      const submit = document.getElementById('submit');
+      const error = document.getElementById('error');
+
+      document.documentElement.lang = locale;
+      document.querySelector('label').textContent = t.label;
+      submit.textContent = t.connect;
+      address.focus();
+
+      async function connect() {
+        error.textContent = '';
+        submit.disabled = true;
+        submit.textContent = t.connecting;
+        try {
+          const response = await fetch(`/server?address=${encodeURIComponent(address.value)}`, { method: 'POST' });
+          const body = await response.text();
+          if (!response.ok) {
+            throw new Error(body);
+          }
+          location.replace(body);
+        } catch (cause) {
+          error.textContent = `${t.unreachable} ${cause.message}`;
+          submit.disabled = false;
+          submit.textContent = t.connect;
+        }
+      }
+
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        connect();
+      });
+
+      fetch('/server')
+        .then((response) => (response.ok ? response.text() : ''))
+        .then((saved) => {
+          address.value = saved;
+          if (saved && !new URLSearchParams(location.search).has('change')) {
+            connect();
+          }
+        });
+    </script>
+  </body>
+</html>

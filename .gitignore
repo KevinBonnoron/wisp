@@ -1,0 +1,46 @@
+# Dependencies
+node_modules
+
+# Build output
+dist
+build
+/bin/
+/apps/server/spa/*
+!/apps/server/spa/.gitkeep
+
+# Tests
+coverage
+*.test
+
+# Logs
+*.log
+
+# Environment
+.env
+.env*.local
+.envrc.local
+
+# Runtime data (PocketBase and per-user volumes)
+pb_data
+pb_public
+/data/
+
+# Tooling caches
+.fallow
+.tanstack
+apps/website/.vitepress/cache
+apps/website/.vitepress/dist
+
+# Editors / OS
+.idea
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.sw?
+.DS_Store
+
+# Nix / direnv
+.direnv
+
+# Claude
+.claude

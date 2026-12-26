@@ -1,0 +1,7 @@
+{
+  "description": "Wii U emulator.",
+  "volumes": {
+    "config": "Settings and saves",
+    "roms": "ROMs"
+  }
+}

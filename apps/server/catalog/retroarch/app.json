@@ -1,0 +1,49 @@
+{
+  "$schema": "../app.schema.json",
+  "schemaVersion": 1,
+  "version": "0.0.1",
+  "name": "RetroArch",
+  "category": "emulator",
+  "container": {
+    "image": "ghcr.io/kevinbonnoron/wisp/retroarch:latest"
+  },
+  "volumes": {
+    "config": {
+      "scope": "perUser",
+      "containerPath": "/config"
+    },
+    "roms": {
+      "scope": "shared",
+      "hostPath": "roms",
+      "containerPath": "/roms"
+    },
+    "assets": {
+      "scope": "shared",
+      "hostPath": "retroarch",
+      "containerPath": "/config/.config/retroarch",
+      "mounts": [
+        {
+          "name": "autoconfig",
+          "mode": "rw"
+        },
+        {
+          "name": "config",
+          "mode": "rw"
+        },
+        {
+          "name": "cores",
+          "mode": "rw"
+        },
+        {
+          "name": "system",
+          "mode": "rw"
+        }
+      ]
+    }
+  },
+  "features": {
+    "shortcuts": {
+      "provider": "library-file"
+    }
+  }
+}

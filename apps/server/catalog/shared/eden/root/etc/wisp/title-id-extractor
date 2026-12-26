@@ -1,0 +1,50 @@
+#!/usr/bin/python3
+import os
+import re
+import struct
+import sys
+import xml.etree.ElementTree as ET
+
+
+def application_ids(package):
+    # Only the public PFS0 directory and plaintext content manifests are needed.
+    magic, count, size, _ = struct.unpack('<4sIII', package.read(16))
+    if magic != b'PFS0' or count > 8192 or size > 1 << 20:
+        return
+    entries = package.read(count * 24)
+    names = package.read(size)
+    start = package.tell()
+    for offset, length, name, _ in struct.iter_unpack('<QQII', entries):
+        end = names.find(b'\0', name)
+        if end < 0 or not names.endswith(b'.cnmt.xml', name, end):
+            continue
+        if length > 1 << 20:
+            continue
+        package.seek(start + offset)
+        xml = package.read(length)
+        if b'<!DOCTYPE' in xml:
+            continue
+        root = ET.fromstring(xml)
+        if root.findtext('Type') == 'Application':
+            yield root.findtext('Id', '').strip().upper().removeprefix('0X')
+
+
+def main(system, path):
+    if system != 'switch':
+        return
+    if path.lower().endswith('.nsp'):
+        try:
+            with open(path, 'rb') as package:
+                ids = {i for i in application_ids(package) if re.fullmatch(r'0[14][0-9A-F]{14}', i)}
+            if len(ids) == 1:
+                print(ids.pop())
+                return
+        except (OSError, OverflowError, struct.error, ET.ParseError):
+            pass
+    match = re.search(r'(?<![0-9A-F])0[14][0-9A-F]{14}(?![0-9A-F])', os.path.basename(path).upper())
+    if match:
+        print(match[0])
+
+
+if __name__ == '__main__':
+    main(*sys.argv[1:])

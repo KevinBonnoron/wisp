@@ -1,0 +1,8 @@
+{
+  "description": "Independent fork of Eden with experimental Nintendo Switch 2 support.",
+  "volumes": {
+    "shared-keys": "Shared keys for Eden and Eden NX2",
+    "config": "Settings and saves",
+    "roms": "ROMs"
+  }
+}

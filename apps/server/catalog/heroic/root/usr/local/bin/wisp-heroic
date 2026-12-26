@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stands in for /usr/bin/heroic: each user's autostart is copied once, then never updated.
+exec /opt/Heroic/heroic ${WISP_BIG_PICTURE:+--console} "$@"

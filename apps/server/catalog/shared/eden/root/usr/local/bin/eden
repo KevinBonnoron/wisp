@@ -1,0 +1,8 @@
+#!/bin/sh
+
+# Selkies keeps the original autostart in each profile across image updates.
+if [ "$1" = -g ] && [ -n "$SHORTCUT_PATH" ] && [ "$2" = "$SHORTCUT_PATH" ]; then
+  set -- -f "$@"
+fi
+
+exec /usr/bin/eden "$@"

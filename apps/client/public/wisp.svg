@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <title>Wisp</title>
+  <defs>
+    <linearGradient id="flame" gradientUnits="userSpaceOnUse" x1="99" y1="30" x2="165" y2="233">
+      <stop offset="0%" stop-color="#a4ffea"/>
+      <stop offset="33%" stop-color="#22e1f4"/>
+      <stop offset="67%" stop-color="#2782ff"/>
+      <stop offset="100%" stop-color="#602ce2"/>
+    </linearGradient>
+    <linearGradient id="crest" gradientUnits="userSpaceOnUse" x1="82" y1="70" x2="119" y2="189">
+      <stop offset="0%" stop-color="#e1fff6"/>
+      <stop offset="50%" stop-color="#62ffef"/>
+      <stop offset="100%" stop-color="#24d3ff"/>
+    </linearGradient>
+    <linearGradient id="shadow" gradientUnits="userSpaceOnUse" x1="143" y1="207" x2="167" y2="122">
+      <stop offset="0%" stop-color="#4023ad"/>
+      <stop offset="50%" stop-color="#152264"/>
+      <stop offset="100%" stop-color="#0a143d"/>
+    </linearGradient>
+    <linearGradient id="tail" gradientUnits="userSpaceOnUse" x1="187" y1="117" x2="185" y2="240">
+      <stop offset="0%" stop-color="#96fcff"/>
+      <stop offset="50%" stop-color="#398aff"/>
+      <stop offset="100%" stop-color="#7531f5"/>
+    </linearGradient>
+    <linearGradient id="eyes" gradientUnits="userSpaceOnUse" x1="99" y1="140" x2="99" y2="188">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#8ffff8"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#flame)" d="M194 14C184 64 126 78 151 107C165 123 206 105 205 70C245 108 228 167 205 193C175 230 114 247 68 216C18 182 24 116 71 78C63 95 64 109 71 115C86 54 136 62 194 14Z"/>
+  <path fill="url(#crest)" d="M38 182C23 119 89 109 116 85C106 103 110 112 125 116C174 127 182 166 157 199C127 237 55 223 38 182Z"/>
+  <path fill="url(#shadow)" d="M52 171C52 142 78 127 112 127C149 127 174 145 171 170C168 195 144 211 107 211C74 211 52 196 52 171Z"/>
+  <rect x="77" y="150" width="19" height="36" rx="9.5" fill="url(#eyes)"/>
+  <rect x="124" y="148" width="19" height="36" rx="9.5" fill="url(#eyes)"/>
+  <path fill="url(#tail)" d="M93 231C158 235 167 186 200 162C222 146 236 130 236 110C260 198 180 260 93 231Z"/>
+  <path fill="#a0faff" d="M102 233C168 230 161 187 207 157C180 183 184 234 102 233Z"/>
+  <path fill="#43dafb" d="M63 29q4 16 20 20q-16 4 -20 20q-4 -16 -20 -20q16 -4 20 -20Z"/>
+  <path fill="#8976ff" d="M217 41q2 8 10 10q-8 2 -10 10q-2 -8 -10 -10q8 -2 10 -10Z"/>
+</svg>

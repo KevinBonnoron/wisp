@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/KevinBonnoron/wisp/main/apps/server/catalog/app.schema.json",
+  "title": "Wisp app manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "version", "name", "container"],
+  "properties": {
+    "$schema": { "type": "string" },
+
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1,
+      "description": "Manifest format version. Bumped only on breaking changes."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$",
+      "description": "Semver of this manifest. Bumped on every content change. Used to detect updates."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Display name (untranslated; brand names stay as-is)."
+    },
+    "icon": {
+      "$ref": "#/$defs/relativePath",
+      "default": "icon.svg",
+      "description": "Icon file path relative to app.json."
+    },
+    "category": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+      "description": "Category slug for grouping apps, e.g. browser or emulator."
+    },
+
+    "container": { "$ref": "#/$defs/container" },
+    "volumes": {
+      "type": "object",
+      "description": "Volumes keyed by stable ID, in display order.",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/volume" }
+    },
+    "features": { "$ref": "#/$defs/features" }
+  },
+
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "relativePath": {
+      "type": "string",
+      "pattern": "^(?!\\.{1,2}(?:/|$))[^/\\\\:\\u0000]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\:\\u0000]+)*$"
+    },
+
+    "container": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image"],
+      "properties": {
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "description": "OCI image reference (e.g. 'lscr.io/linuxserver/steam:latest')."
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+
+    "appFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "maxBytes"],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relativePath",
+          "pattern": "\\.[a-zA-Z0-9]+$",
+          "description": "Relative path within the volume. Shared folders can supply other files with the same extension unless singleFile is set."
+        },
+        "singleFile": {
+          "type": "boolean",
+          "description": "Mount only this exact file from a dedicated read-only shared volume under a per-user volume. If absent, mask the destination with an empty read-only file."
+        },
+        "required": {
+          "type": "boolean",
+          "default": false,
+          "description": "Mark this file as necessary in setup. Does not block launch."
+        },
+        "maxBytes": { "type": "integer", "minimum": 1, "maximum": 16777216 }
+      }
+    },
+
+    "volume": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope", "containerPath"],
+      "if": { "properties": { "scope": { "const": "shared" } } },
+      "then": { "required": ["hostPath"] },
+      "dependentSchemas": {
+        "mounts": { "properties": { "mode": false, "files": false } }
+      },
+      "properties": {
+        "scope": { "enum": ["shared", "perUser"] },
+        "hostPath": {
+          "$ref": "#/$defs/relativePath",
+          "description": "Subpath of shared/ or users/<id>/. One perUser volume per app can omit this to use the app slug."
+        },
+        "containerPath": {
+          "type": "string",
+          "pattern": "^(?:/|(?:/(?!\\.{1,2}(?:/|$))[^/\\\\:\\u0000]+)+)$"
+        },
+        "mode": {
+          "enum": ["ro", "rw"],
+          "description": "Simple volumes default to rw for perUser and ro for shared."
+        },
+        "files": {
+          "type": "object",
+          "description": "Setup files keyed by stable ID. IDs must be unique across the app.",
+          "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": { "$ref": "#/$defs/appFile" }
+        },
+        "mounts": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Mount only these subfolders, appending each name to both paths. Each needs its own mode.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "mode"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^(?!\\.{1,2}$)[^/\\\\:\\u0000]+$"
+              },
+              "mode": { "enum": ["ro", "rw"] }
+            }
+          }
+        }
+      }
+    },
+
+    "features": {
+      "type": "object",
+      "additionalProperties": { "type": "object" },
+      "description": "Open feature map. Known features are typed below; unknown features pass through and emit a warning at load time.",
+      "properties": {
+        "shortcuts": { "$ref": "#/$defs/featureShortcuts" },
+        "mods": { "$ref": "#/$defs/featureMods" },
+        "bigPicture": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "description": "The app has a full-screen view for a TV or a gamepad, and can open in it when no game was asked for.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Whether it is on by default. Administrators change it in the app's settings."
+            },
+            "provider": {
+              "type": "string",
+              "description": "'steam' asks the running Steam for it. Without a provider, the container gets WISP_BIG_PICTURE=1 and does it itself."
+            }
+          }
+        }
+      }
+    },
+
+    "featureShortcuts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider"],
+      "if": { "properties": { "provider": { "const": "library-file" } } },
+      "then": {
+        "properties": {
+          "containerPath": {
+            "default": "/config/.local/share/wisp/library.json"
+          }
+        }
+      },
+      "else": { "required": ["containerPath"] },
+      "properties": {
+        "provider": {
+          "type": "string",
+          "description": "Provider id. Built-ins: 'steam' (scans Steam library), 'heroic' (scans Heroic install dir), 'library-file' (reads a JSON file the container generates — see containerPath). Unknown values disable the feature with a warning."
+        },
+        "containerPath": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "For 'library-file': absolute path of the JSON file the container writes ({version:1, shortcuts:[{externalId,name,iconUrl?,launchParams?}]}). For other providers: the directory the provider scans."
+        }
+      }
+    },
+
+    "featureMods": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "layout", "targetPath"],
+      "description": "Declares that the app supports user mods. Wisp handles discovery, download, and extraction; the app declares only the source to query, how its mods are laid out and where they go inside the container.",
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "Source identifier Wisp queries for available mods. Built-ins: 'gamebanana'. Unknown values disable the feature."
+        },
+        "layout": {
+          "type": "string",
+          "description": "What a mod folder looks like, so Wisp can find it in an archive. Built-ins: 'layeredfs' (a romfs or exefs folder), 'cemu-graphic-pack' (a rules.txt file), 'steam' (depends on the game, for those Wisp knows). Unknown values disable the feature."
+        },
+        "targetPath": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "Absolute container path where Wisp puts enabled mods, inside a perUser volume. `${titleId}` stands for the game's title id, `${appId}` for the id of a Steam game. Use a literal path when mods share a single root (e.g. Cemu graphic packs all live under graphicPacks/), or interpolate per game (e.g. Eden's per-title load/<titleId>/ layout)."
+        },
+        "linkPath": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "For the 'steam' layout: absolute container path of the folder that holds the games. Wisp links the mods of targetPath into each game from the running container."
+        }
+      }
+    }
+  }
+}

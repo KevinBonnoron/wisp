@@ -1,0 +1,19 @@
+{
+  "$schema": "../app.schema.json",
+  "schemaVersion": 1,
+  "version": "0.0.1",
+  "name": "Firefox",
+  "category": "browser",
+  "container": {
+    "image": "lscr.io/linuxserver/firefox:latest",
+    "env": {
+      "PIXELFLUX_WAYLAND": "true"
+    }
+  },
+  "volumes": {
+    "profile": {
+      "scope": "perUser",
+      "containerPath": "/config"
+    }
+  }
+}

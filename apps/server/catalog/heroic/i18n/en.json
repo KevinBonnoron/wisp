@@ -1,0 +1,7 @@
+{
+  "description": "Epic / GOG / Amazon Games launcher.",
+  "volumes": {
+    "config": "Account & settings",
+    "games": "Games library"
+  }
+}

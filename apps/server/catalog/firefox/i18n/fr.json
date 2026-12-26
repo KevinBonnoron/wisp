@@ -1,0 +1,6 @@
+{
+  "description": "Navigateur web, isolé par utilisateur.",
+  "volumes": {
+    "profile": "Profil"
+  }
+}

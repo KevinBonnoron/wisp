@@ -1,0 +1,7 @@
+{
+  "description": "Émulateur Wii U.",
+  "volumes": {
+    "config": "Réglages et sauvegardes",
+    "roms": "ROMs"
+  }
+}

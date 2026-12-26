@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Mirrors the games installed in RecompLauncher into wisp's library file, and
+# keeps it current while the session runs.
+set -euo pipefail
+
+DATA_DIR="${XDG_DATA_HOME:-/config/.local/share}/com.recomplauncher.app"
+CATALOG="$DATA_DIR/cache/pc-catalog.json"
+OUTPUT="/config/.local/share/wisp/library.json"
+
+mkdir -p "$DATA_DIR/cache" "$(dirname "$OUTPUT")"
+
+sync_library() {
+  [ -s "$DATA_DIR/library.json" ] || return 0
+  local catalog="$CATALOG"
+  [ -s "$catalog" ] || catalog=/dev/null
+
+  jq -n --slurpfile library "$DATA_DIR/library.json" --slurpfile catalog "$catalog" '
+    ($catalog[0].apps // [] | INDEX(.id)) as $apps
+    | ($catalog[0].origins // [] | INDEX(.id)) as $origins
+    | {
+        version: 1,
+        shortcuts: [
+          $library[0].installed // {} | to_entries[] | select(.value.exe) | {
+            externalId: .key,
+            name: .value.name,
+            iconUrl: ($apps[.key].cover // ""),
+            launchParams: { RECOMP_GAME: .key },
+            metadata: ($origins[$apps[.key].origin // ""].name | if . then { platform: . } else {} end)
+          }
+        ]
+      }' > "$OUTPUT.tmp" && mv "$OUTPUT.tmp" "$OUTPUT"
+}
+
+while true; do
+  sync_library || echo "library not readable yet"
+  inotifywait -qq -e close_write -e moved_to --include '/(library|pc-catalog)\.json$' "$DATA_DIR" "$DATA_DIR/cache"
+  sleep 1
+done

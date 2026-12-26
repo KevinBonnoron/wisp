@@ -1,0 +1,7 @@
+{
+  "description": "Versions PC natives de jeux console, recréées à partir de vos propres copies.",
+  "volumes": {
+    "config": "Jeux, réglages et sauvegardes",
+    "roms": "ROMs"
+  }
+}

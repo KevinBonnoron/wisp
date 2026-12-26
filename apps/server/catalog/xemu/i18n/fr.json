@@ -1,0 +1,7 @@
+{
+  "description": "Émulateur de la première Xbox.",
+  "volumes": {
+    "config": "Réglages et sauvegardes",
+    "roms": "ROMs"
+  }
+}

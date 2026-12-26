@@ -1,0 +1,7 @@
+{
+  "description": "Steam client. The first launch downloads several GB.",
+  "volumes": {
+    "config": "Account and settings",
+    "library": "Steam library"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "../app.schema.json",
+  "schemaVersion": 1,
+  "version": "0.0.1",
+  "name": "Lutris",
+  "category": "launcher",
+  "container": {
+    "image": "ghcr.io/kevinbonnoron/wisp/lutris:latest"
+  },
+  "volumes": {
+    "config": {
+      "scope": "perUser",
+      "containerPath": "/config"
+    },
+    "games": {
+      "scope": "shared",
+      "hostPath": "lutris-games",
+      "containerPath": "/config/Games",
+      "mode": "rw"
+    }
+  }
+}

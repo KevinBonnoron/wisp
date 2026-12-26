@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Wisp
+Comment=Desktop client for a wisp server
+Exec=wisp-desktop
+Icon=wisp
+Terminal=false
+Categories=Utility;
+StartupWMClass=wisp

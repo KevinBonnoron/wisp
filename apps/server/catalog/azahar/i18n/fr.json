@@ -1,0 +1,7 @@
+{
+  "description": "Émulateur Nintendo 3DS.",
+  "volumes": {
+    "config": "Réglages et sauvegardes",
+    "roms": "ROMs"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "description": "Lanceur Epic / GOG / Amazon Games.",
+  "volumes": {
+    "config": "Compte et paramètres",
+    "games": "Bibliothèque de jeux"
+  }
+}

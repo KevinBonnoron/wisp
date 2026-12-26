@@ -1,0 +1,7 @@
+{
+  "description": "Nintendo 3DS emulator.",
+  "volumes": {
+    "config": "Settings and saves",
+    "roms": "ROMs"
+  }
+}

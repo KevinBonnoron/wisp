@@ -1,0 +1,7 @@
+{
+  "description": "Émulateur PlayStation 3.",
+  "volumes": {
+    "config": "Réglages et sauvegardes",
+    "roms": "ROMs"
+  }
+}

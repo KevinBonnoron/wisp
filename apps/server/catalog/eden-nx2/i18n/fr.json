@@ -1,0 +1,8 @@
+{
+  "description": "Variante indépendante d’Eden avec prise en charge expérimentale de la Nintendo Switch 2.",
+  "volumes": {
+    "shared-keys": "Clés partagées entre Eden et Eden NX2",
+    "config": "Réglages et sauvegardes",
+    "roms": "ROMs"
+  }
+}

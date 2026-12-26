@@ -1,0 +1,8 @@
+{
+  "description": "Multi-system emulator for retro games.",
+  "volumes": {
+    "config": "Settings and saves",
+    "roms": "ROMs",
+    "assets": "RetroArch cores and system files"
+  }
+}

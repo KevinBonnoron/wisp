@@ -1,0 +1,7 @@
+{
+  "description": "Client Steam. Le premier lancement télécharge plusieurs Go.",
+  "volumes": {
+    "config": "Compte et réglages",
+    "library": "Bibliothèque Steam"
+  }
+}

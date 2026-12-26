@@ -1,0 +1,8 @@
+#!/bin/sh
+
+# Selkies keeps each profile's original autostart across image updates.
+if [ "$1" = -g ] && [ -n "$SHORTCUT_PATH" ] && [ "$2" = "$SHORTCUT_PATH" ]; then
+  set -- -f "$@"
+fi
+
+exec /opt/cemu/AppRun.original "$@"

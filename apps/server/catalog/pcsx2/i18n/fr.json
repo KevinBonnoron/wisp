@@ -1,0 +1,8 @@
+{
+  "description": "Émulateur PlayStation 2. Nécessite le BIOS d'une console.",
+  "volumes": {
+    "config": "Réglages et sauvegardes",
+    "roms": "ROMs",
+    "bios": "BIOS de la PlayStation 2"
+  }
+}

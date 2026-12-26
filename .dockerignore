@@ -1,0 +1,39 @@
+# Dependencies (reinstalled in Docker)
+**/node_modules
+
+# Not part of the image. The website's manifest stays: the frozen install needs every workspace.
+apps/desktop
+apps/website/*
+!apps/website/package.json
+
+# Build outputs (bin/ stays: the release image copies its binaries from there)
+**/dist
+apps/server/spa
+
+# Runtime data
+**/pb_data
+data
+
+# Git, CI, editors and tooling
+.git
+.gitignore
+.github
+.vscode
+.idea
+.claude
+.direnv
+.fallow
+.tanstack
+.worktrees
+docker/Dockerfile*
+
+# Misc
+**/*.log
+.DS_Store
+.env*
+README.md
+LICENSE
+lefthook.yml
+biome.json
+Taskfile.yml
+flake.*

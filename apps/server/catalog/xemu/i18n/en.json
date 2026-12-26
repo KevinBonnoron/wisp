@@ -1,0 +1,7 @@
+{
+  "description": "Original Xbox emulator.",
+  "volumes": {
+    "config": "Settings and saves",
+    "roms": "ROMs"
+  }
+}

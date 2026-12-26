@@ -1,0 +1,3 @@
+#!/bin/sh
+# Copied into each user's folder on the first start, then never updated: keep the work in the image.
+exec /usr/local/bin/wisp-pcsx2

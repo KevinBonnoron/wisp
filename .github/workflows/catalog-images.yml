@@ -1,0 +1,104 @@
+name: Catalog images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/server/catalog/*/Dockerfile"
+      - "apps/server/catalog/*/root/**"
+      - "apps/server/catalog/shared/**"
+  # The images extend LinuxServer.io's, which are rebuilt every week.
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  list:
+    name: List images
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.list.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # A push builds the images it changes; every other event builds them all.
+      - id: list
+        working-directory: apps/server/catalog
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          apps=$(ls -- */Dockerfile | xargs -n1 dirname)
+          if [ -n "$BEFORE" ] && changed=$(git diff --name-only --relative "$BEFORE" HEAD) && ! grep -q '^shared/' <<< "$changed"; then
+            apps=$(grep -E '^[^/]+/(Dockerfile$|root/)' <<< "$changed" | cut -d/ -f1 | sort -u | grep -Fx "$apps" || true)
+          fi
+          echo "apps=$(jq -Rnc '[inputs | select(. != "")]' <<< "$apps")" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.app }}
+    needs: list
+    if: needs.list.outputs.apps != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.list.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.app }}
+          tags: |
+            type=raw,value=latest
+            type=sha
+            type=schedule,pattern={{date 'YYYYMMDD'}}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: apps/server/catalog
+          file: apps/server/catalog/${{ matrix.app }}/Dockerfile
+          push: true
+          pull: true
+          platforms: linux/amd64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+          build-args: |
+            BUILD_DATE=${{ github.event.repository.updated_at }}
+            VERSION=${{ github.sha }}
+
+  # GitHub disables scheduled workflows after 60 days without activity in the repository, which
+  # silently froze these images once. Enabling the workflow again restarts the countdown.
+  keep-alive:
+    name: Keep the schedule enabled
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/catalog-images.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

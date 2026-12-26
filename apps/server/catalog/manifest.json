@@ -1,0 +1,22 @@
+{
+  "$schema": "./manifest.schema.json",
+  "schemaVersion": 1,
+  "name": "Wisp Official",
+  "description": "Official Wisp app catalog.",
+  "homepage": "https://github.com/KevinBonnoron/wisp",
+  "apps": [
+    "azahar",
+    "cemu",
+    "eden",
+    "eden-nx2",
+    "firefox",
+    "heroic",
+    "lutris",
+    "pcsx2",
+    "recomplauncher",
+    "retroarch",
+    "rpcs3",
+    "steam",
+    "xemu"
+  ]
+}

@@ -1,0 +1,60 @@
+name: Desktop
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/desktop/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "apps/desktop/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux
+            runner: ubuntu-24.04
+          - target: windows
+            runner: ubuntu-24.04
+          - target: macos
+            runner: macos-15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install GTK4 and WebKitGTK
+        if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache-dependency-path: apps/desktop/go.sum
+
+      - name: Build
+        working-directory: apps/desktop
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          case "$TARGET" in
+            linux | macos) CGO_ENABLED=1 go build -trimpath -ldflags='-s -w' -o ../../bin/wisp-desktop . ;;
+            windows) CGO_ENABLED=0 GOOS=windows go build -trimpath -ldflags='-s -w -H windowsgui' -o ../../bin/wisp-desktop.exe . ;;
+          esac
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wisp-desktop-${{ matrix.target }}
+          path: bin/wisp-desktop*
+          retention-days: 7
+          if-no-files-found: error

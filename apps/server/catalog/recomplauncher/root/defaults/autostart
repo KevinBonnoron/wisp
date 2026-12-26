@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+
+/usr/local/bin/wisp-sync-library > /tmp/wisp-library.log 2>&1 &
+
+if [ -n "${RECOMP_GAME:-}" ]; then
+  exec /usr/bin/recomplauncher --play "${RECOMP_GAME}"
+fi
+
+exec /usr/bin/recomplauncher

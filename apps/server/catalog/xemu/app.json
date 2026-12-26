@@ -1,0 +1,26 @@
+{
+  "$schema": "../app.schema.json",
+  "schemaVersion": 1,
+  "version": "0.0.1",
+  "name": "Xemu",
+  "category": "emulator",
+  "container": {
+    "image": "ghcr.io/kevinbonnoron/wisp/xemu:latest"
+  },
+  "volumes": {
+    "config": {
+      "scope": "perUser",
+      "containerPath": "/config"
+    },
+    "roms": {
+      "scope": "shared",
+      "hostPath": "roms",
+      "containerPath": "/roms"
+    }
+  },
+  "features": {
+    "shortcuts": {
+      "provider": "library-file"
+    }
+  }
+}

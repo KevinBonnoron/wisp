@@ -1,0 +1,133 @@
+version: "3"
+
+# Tasks are named <target>:<action> (server, client, desktop, docs, docker); the aggregates
+# (install, dev, build, test, lint, format, type-check) act on every target.
+
+vars:
+  # Expanded by the shell, not by Task, so the credentials never show in the echoed command.
+  SERVER_LDFLAGS: >-
+    -X 'github.com/KevinBonnoron/wisp/internal/screenscraper.devID=${SCREENSCRAPER_DEV_ID:-}'
+    -X 'github.com/KevinBonnoron/wisp/internal/screenscraper.devPassword=${SCREENSCRAPER_DEV_PASSWORD:-}'
+
+tasks:
+  default:
+    cmds: [task --list]
+    silent: true
+
+  install:
+    desc: Install the JavaScript dependencies and the Go modules
+    cmds:
+      - bun install
+      - cd apps/server && go mod download
+      - cd apps/desktop && go mod download
+
+  dev:
+    desc: Run the Go server and the Vite client (http://localhost:5173)
+    deps: [server:dev, client:dev]
+
+  server:dev:
+    desc: Run the Go server on :8080, restarted on every change
+    dir: apps/server
+    env:
+      PB_DATA_DIR: ./pb_data
+      DATA_ROOT: /tmp/wisp-data
+      HTTP_ADDR: 127.0.0.1:8080
+    cmds:
+      # The timeout leaves the server time to drain its session containers. watchexec prints and
+      # re-parses its command, so the flags holding the credentials stay in server:run.
+      - watchexec --restart --stop-signal SIGINT --stop-timeout 30s --exts go,js,mod,sum -- task server:run -- -X github.com/KevinBonnoron/wisp/internal/config.devBrowseRoot=true
+
+  server:run:
+    dir: apps/server
+    cmds:
+      - go run -ldflags "{{.SERVER_LDFLAGS}} {{.CLI_ARGS}}" . serve
+
+  server:build:
+    desc: Build bin/wisp with the client embedded
+    deps: [client:build]
+    dir: apps/server
+    env:
+      CGO_ENABLED: "0"
+    cmds:
+      - rm -rf spa/*
+      - cp -r ../client/dist/. spa/
+      - go build -trimpath -ldflags "-s -w {{.SERVER_LDFLAGS}}" -o ../../bin/wisp .
+
+  server:superuser:
+    desc: "Create or update a PocketBase superuser: task server:superuser -- <email> <password>"
+    dir: apps/server
+    silent: true
+    cmds:
+      - go run . superuser upsert {{.CLI_ARGS}} --dir pb_data
+
+  client:dev:
+    desc: Run the Vite dev server on :5173, which proxies the Go server on :8080
+    cmds: [bun run --cwd apps/client dev]
+
+  client:build:
+    desc: Build the web client
+    cmds: [bun run --cwd apps/client build]
+
+  desktop:build:
+    desc: Build the desktop client into bin/wisp-desktop
+    dir: apps/desktop
+    env:
+      CGO_ENABLED: "1"
+    cmds:
+      - go build -trimpath -ldflags '-s -w' -o ../../bin/wisp-desktop .
+
+  desktop:run:
+    desc: Build and run the desktop client
+    deps: [desktop:build]
+    cmds: [./bin/wisp-desktop]
+
+  docs:dev:
+    desc: Serve the documentation on :5000
+    cmds: [bun run --cwd apps/website dev]
+
+  docs:build:
+    desc: Build the documentation
+    cmds: [bun run --cwd apps/website build]
+
+  docker:build:
+    desc: Build the Docker image from source
+    cmds: [docker compose build]
+
+  build:
+    desc: Build the server and the desktop client
+    cmds:
+      - task: server:build
+      - task: desktop:build
+
+  type-check:
+    desc: Type-check the client and the script injected in Selkies pages
+    cmds:
+      - bun run --cwd apps/client type-check
+      - bunx tsc -p apps/server/internal/proxy/tsconfig.json
+
+  test:
+    desc: Run the Go tests
+    cmds:
+      - cd apps/server && go test ./...
+      - cd apps/desktop && go test ./...
+
+  lint:
+    desc: Biome, gofmt and go vet
+    cmds:
+      - bunx biome ci .
+      - test -z "$(gofmt -l apps/server apps/desktop)" || (gofmt -l apps/server apps/desktop && exit 1)
+      - cd apps/server && go vet ./...
+      - cd apps/desktop && go vet ./...
+
+  audit:
+    desc: Look for known vulnerabilities in the Go modules and JavaScript dependencies
+    cmds:
+      - cd apps/server && govulncheck ./...
+      - cd apps/desktop && govulncheck ./...
+      - bun audit
+
+  format:
+    desc: Format the JavaScript, JSON, CSS and Go sources
+    cmds:
+      - bunx biome format --write .
+      - gofmt -w apps/server apps/desktop
