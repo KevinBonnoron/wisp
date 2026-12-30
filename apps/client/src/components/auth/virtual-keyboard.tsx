@@ -158,14 +158,14 @@ export function VirtualKeyboard({ onChar, onBackspace, onSubmit, onCancel, submi
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {
       switch (e.key) {
         case 'ArrowUp':
-          e.preventDefault();
-          move(-1, 0);
+          if (row > 0) {
+            e.preventDefault();
+            move(-1, 0);
+          }
           break;
         case 'ArrowDown':
-          if (row < rows.length - 1) {
-            e.preventDefault();
-            move(1, 0);
-          }
+          e.preventDefault();
+          move(1, 0);
           break;
         case 'ArrowLeft':
           e.preventDefault();
@@ -177,7 +177,7 @@ export function VirtualKeyboard({ onChar, onBackspace, onSubmit, onCancel, submi
           break;
       }
     },
-    [move, row, rows.length],
+    [move, row],
   );
 
   return (

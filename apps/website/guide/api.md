@@ -20,8 +20,8 @@ Send it as `Authorization: <token>` with the other requests.
 `providers` (name and display name). Sign in through PocketBase's `users`
 collection with the chosen provider and `/api/oauth2-redirect` as callback.
 Pass `createData: { profileId }` for a selected profile or
-`createData: { register: true }` to create one. To associate an existing
-profile, authenticate as that user first and send neither field.
+`createData: { register: true }` to create one. The first sign-in links an
+existing profile by verified email. The selected ID must match that profile.
 
 Administrators can read [authentication settings](./configuration#openid-connect)
 with `GET /api/admin/authentication`. Use `PUT` on that route to set

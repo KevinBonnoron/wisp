@@ -41,7 +41,7 @@ func verifiedAdmin(app core.App, users *core.Collection, p core.OAuth2ProviderCo
 func oidcLogin(e *core.RecordAuthWithOAuth2RequestEvent, allowRegistration bool) error {
 	profile := e.OAuth2User
 	revision, _ := e.ProviderClient.Extra()["revision"].(string)
-	if !isOIDC(e.ProviderName) || revision == "" || profile.Id == "" || profile.Email == "" {
+	if !isOIDC(e.ProviderName) || revision == "" || strings.TrimSpace(profile.Id) == "" || strings.TrimSpace(profile.Email) == "" {
 		return e.ForbiddenError("oidc_email_unverified", nil)
 	}
 	provider, _ := e.Collection.OAuth2.GetProviderConfig(e.ProviderName)
@@ -65,6 +65,13 @@ func oidcLogin(e *core.RecordAuthWithOAuth2RequestEvent, allowRegistration bool)
 		if !users.OAuth2.Enabled || current.Extra["revision"] != revision {
 			return e.ForbiddenError("oidc_provider_changed", nil)
 		}
+		if e.Auth != nil {
+			if e.Auth.Collection().Id != users.Id || register || (selected != "" && selected != e.Auth.Id) {
+				return e.ForbiddenError("oidc_profile_mismatch", nil)
+			}
+			selected = e.Auth.Id
+		}
+
 		links := providerLinks(users, e.ProviderName)
 		links["providerId"] = identity
 		link, err := tx.FindFirstExternalAuthByExpr(links)
@@ -72,7 +79,7 @@ func oidcLogin(e *core.RecordAuthWithOAuth2RequestEvent, allowRegistration bool)
 			if register {
 				return e.ForbiddenError("oidc_account_exists", nil)
 			}
-			if (selected != "" && selected != link.RecordRef()) || (e.Auth != nil && (e.Auth.Collection().Id != users.Id || e.Auth.Id != link.RecordRef())) {
+			if selected != "" && selected != link.RecordRef() {
 				return e.ForbiddenError("oidc_profile_mismatch", nil)
 			}
 			user, err = tx.FindRecordById(users, link.RecordRef())
@@ -82,39 +89,11 @@ func oidcLogin(e *core.RecordAuthWithOAuth2RequestEvent, allowRegistration bool)
 			return err
 		}
 
-		// PocketBase's default email fallback would let a different subject claim a local profile.
-		if e.Auth != nil {
-			if e.Auth.Collection().Id != users.Id || !users.PasswordAuth.Enabled || register || (selected != "" && selected != e.Auth.Id) {
-				return e.ForbiddenError("oidc_profile_mismatch", nil)
-			}
-			user, err = tx.FindRecordById(users, e.Auth.Id)
-			if err != nil {
-				return err
-			}
-			if !strings.EqualFold(user.Email(), profile.Email) {
-				return e.ForbiddenError("oidc_profile_mismatch", nil)
-			}
-			bound := providerLinks(users, e.ProviderName)
-			bound["recordRef"] = user.Id
-			count, err := tx.CountRecords(core.CollectionNameExternalAuths, bound)
-			if err != nil {
-				return err
-			}
-			if count > 0 {
-				return e.ForbiddenError("oidc_already_linked", nil)
-			}
-		} else {
+		user, err = tx.FindAuthRecordByEmail(users, profile.Email)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
 			if selected != "" {
-				if e.Record == nil || e.Record.Id != selected {
-					return e.ForbiddenError("oidc_profile_mismatch", nil)
-				}
-				return e.ForbiddenError("oidc_link_required", nil)
-			}
-			if e.Record != nil {
-				if register {
-					return e.ForbiddenError("oidc_account_exists", nil)
-				}
-				return e.ForbiddenError("oidc_link_required", nil)
+				return e.ForbiddenError("oidc_profile_mismatch", nil)
 			}
 			if !allowRegistration {
 				return e.ForbiddenError("oidc_registration_closed", nil)
@@ -127,10 +106,34 @@ func oidcLogin(e *core.RecordAuthWithOAuth2RequestEvent, allowRegistration bool)
 			user.SetRandomPassword()
 			user.Set("name", strings.TrimSpace(profile.Name))
 			user.Set("role", "player")
-		}
-		user.SetVerified(true)
-		if err := tx.Save(user); err != nil {
+		case err != nil:
 			return err
+		default:
+			if selected != "" && selected != user.Id {
+				return e.ForbiddenError("oidc_profile_mismatch", nil)
+			}
+			if register {
+				return e.ForbiddenError("oidc_account_exists", nil)
+			}
+			bound := providerLinks(users, e.ProviderName)
+			bound["recordRef"] = user.Id
+			count, err := tx.CountRecords(core.CollectionNameExternalAuths, bound)
+			if err != nil {
+				return err
+			}
+			if count > 0 {
+				return e.ForbiddenError("oidc_already_linked", nil)
+			}
+			// An unverified profile may have been pre-created by someone else.
+			if !user.Verified() && e.Auth == nil {
+				user.SetRandomPassword()
+			}
+		}
+		if !user.Verified() {
+			user.SetVerified(true)
+			if err := tx.Save(user); err != nil {
+				return err
+			}
 		}
 		link = core.NewExternalAuth(tx)
 		link.SetCollectionRef(users.Id)

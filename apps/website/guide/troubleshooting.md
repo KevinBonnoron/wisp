@@ -59,8 +59,9 @@ Allow popups and check that the callback registered with the provider matches
 the URL in **Administration → Authentication**. The browser and Wisp must both
 trust the provider's HTTPS certificate. Check that the provider supplies a
 verified email at UserInfo or, if that endpoint is absent, in the signed ID token.
-If you chose an existing profile, make sure the right account is selected at the
-provider and that you linked it from **Profile** first.
+For a first sign-in, the verified email must match the selected profile.
+After that, use the same account at that provider, not a different one with the
+same email address.
 
 If the provider is unavailable and password sign-in is disabled, sign into
 `/_/` with the PocketBase superuser, open the `users` collection options and

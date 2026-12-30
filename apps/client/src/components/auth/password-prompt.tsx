@@ -52,11 +52,11 @@ export function PasswordPrompt({ user, providers, onSubmit, onOpenChange }: Prop
       form.reset();
       setSubmitError(null);
       const hasTouchInput = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-      if (hasTouchInput && !showVirtualKeyboard) {
+      if (!showVirtualKeyboard && (!hasTouchInput || providers.length === 0)) {
         requestAnimationFrame(() => inputRef.current?.focus());
       }
     }
-  }, [user, showVirtualKeyboard, form]);
+  }, [user, showVirtualKeyboard, providers.length, form]);
 
   return (
     <Dialog open={user !== null} onOpenChange={onOpenChange}>
@@ -86,6 +86,8 @@ export function PasswordPrompt({ user, providers, onSubmit, onOpenChange }: Prop
             <DialogTitle>{label}</DialogTitle>
             <DialogDescription>{t(providers.length ? 'auth.oidc.chooseMethod' : 'auth.password.enterToContinue')}</DialogDescription>
           </DialogHeader>
+
+          {user && <OIDCButtons providers={providers} profileId={user.id} />}
 
           <form.Field name="password" validators={{ onChange: ({ value }) => (value ? undefined : t('auth.password.required')) }}>
             {(field) => (
@@ -126,7 +128,6 @@ export function PasswordPrompt({ user, providers, onSubmit, onOpenChange }: Prop
               )
             }
           </form.Subscribe>
-          {user && <OIDCButtons providers={providers} profileId={user.id} />}
         </form>
       </DialogContent>
     </Dialog>

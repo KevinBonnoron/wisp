@@ -34,16 +34,13 @@ export function onAuthFormKeyDown(event: KeyboardEvent<HTMLFormElement>) {
   }
 }
 
-function errorKey(error: unknown, { profileId, register, link }: Props) {
+function errorKey(error: unknown, link?: boolean) {
   if (error instanceof DOMException && error.name === 'NotAllowedError') {
     return 'auth.oidc.popupBlocked';
   }
   const message = error instanceof Error ? error.message.toLowerCase() : '';
   if (message.includes('oidc_profile_mismatch')) {
     return link ? 'auth.oidc.emailMismatch' : 'auth.oidc.profileMismatch';
-  }
-  if (message.includes('oidc_link_required')) {
-    return profileId || register ? 'auth.oidc.linkRequired' : 'auth.oidc.contactAdmin';
   }
   if (message.includes('oidc_registration_closed')) {
     return 'auth.oidc.registrationClosed';
@@ -96,7 +93,7 @@ export function OIDCButtons(props: Props) {
       }
     } catch (err) {
       if (!request.signal.aborted && !(err instanceof DOMException && err.name === 'AbortError')) {
-        setError(t(errorKey(err, props), { provider: displayName }));
+        setError(t(errorKey(err, link), { provider: displayName }));
       }
     } finally {
       setPending(undefined);
@@ -108,7 +105,6 @@ export function OIDCButtons(props: Props) {
   const Icon = link ? Link2 : register ? UserPlus : LogIn;
   return (
     <div className={cn('flex min-w-0 flex-col gap-2', link ? 'items-start sm:col-span-2' : 'text-center', standalone && 'max-w-sm')}>
-      {profileId && <Divider />}
       {providers.map((provider) => (
         <OIDCButton key={provider.name} name={provider.name} variant={standalone ? 'default' : 'outline'} size={standalone ? 'lg' : link ? 'sm' : 'default'} className={cn(standalone && 'border-transparent py-3 text-base')} aria-disabled={!!pending} aria-busy={pending === provider.name} onClick={() => signIn(provider)}>
           {pending === provider.name ? <Loader2 className="animate-spin" /> : <Icon />}
@@ -121,7 +117,7 @@ export function OIDCButtons(props: Props) {
           {error}
         </p>
       )}
-      {register && <Divider />}
+      {(profileId || register) && <Divider />}
     </div>
   );
 }

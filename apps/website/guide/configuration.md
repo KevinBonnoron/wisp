@@ -48,9 +48,9 @@ A running session keeps the setting it started with.
 |---|---|---|
 | `ALLOW_REGISTRATION` | `true` | Allow new profiles with a password or OpenID Connect. The first local account can always register. |
 
-When sign-ups are closed, an administrator must create the profile in **Users**
-and give the person a password to sign in and link their account. If necessary,
-temporarily turn password sign-in back on for this step.
+When sign-ups are closed, an administrator can create a profile in **Users**
+with the person's verified email. If necessary, temporarily turn password
+sign-in back on to add a profile. OIDC sign-in does not require the password.
 
 ### OpenID Connect
 
@@ -68,7 +68,7 @@ Changes apply without restarting Wisp. Only **Password** is enabled by default.
    the signed ID token and the issuer's published keys.
 3. Save, then verify the provider with your administrator account. Allow the
    sign-in popup. The verified email must match your Wisp profile.
-4. To require OpenID Connect, first make sure everyone has linked their profile.
+4. To require OpenID Connect, make sure each user's email is verified at the provider.
    Turn off **Password** within ten minutes of verifying administrator access.
    Turn it back on before changing providers.
 
@@ -79,9 +79,13 @@ PocketBase database and its backups.
 
 **Signing in**
 
-- **Existing local profile:** Sign in with your password and link the provider
-  in **Profile**. A matching email alone does not grant access. Next time,
-  select your profile and choose the provider instead of entering a password.
+- **Existing local profile:** Select the profile and choose a provider. On first
+  sign-in Wisp links the account whose verified email matches the profile.
+  Only enable providers you trust to verify addresses, including administrators'.
+  If the local email was unverified, Wisp invalidates the old password and
+  sessions to protect against accounts created by someone else. To keep your
+  password, link the provider from **Profile** while signed in locally instead.
+  A second identity at the same provider cannot replace an existing link.
 - **No profile yet:** Choose **New profile** and select the provider. Wisp
   creates a player profile without asking for a local password. Administrators
   manage roles in **Users**, not at the provider.

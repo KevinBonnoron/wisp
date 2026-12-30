@@ -189,7 +189,6 @@ func testOIDCProfiles(t *testing.T, allowRegistration bool) {
 	request("PUT", adminPath, token, disablePassword, 400)
 	selected := map[string]any{"profileId": admin["id"]}
 	signup := map[string]any{"register": true, "role": "admin", "email": "admin@example.org"}
-	denied(login("oidc", "admin", "", selected, 403), "link_required")
 	denied(login("oidc", "admin", "", signup, 403), "account_exists")
 	denied(login("oidc", "player", "", selected, 403), "profile_mismatch")
 	denied(login("oidc", "player", token, nil, 403), "profile_mismatch")
@@ -208,7 +207,27 @@ func testOIDCProfiles(t *testing.T, allowRegistration bool) {
 	token = linked["token"].(string)
 	login("oidc", "admin", "", selected, 200)
 	denied(login("oidc", "different-subject", token, nil, 403), "already_linked")
-	denied(login("oidc", "different-subject", "", selected, 403), "link_required")
+	denied(login("oidc", "different-subject", "", selected, 403), "already_linked")
+	request("POST", passwordPath, "", password, 200)
+	local := map[string]string{"email": "existing@example.org", "name": "Local player", "password": "old-password", "passwordConfirm": "old-password"}
+	existing := request("POST", usersPath, token, local, 200)
+	credentials := map[string]string{"identity": local["email"], "password": local["password"]}
+	oldToken := request("POST", passwordPath, "", credentials, 200)["token"].(string)
+	target := map[string]any{"profileId": existing["id"], "role": "admin", "email": account["email"]}
+	denied(login("oidc", "existing", "", selected, 403), "profile_mismatch")
+	denied(login("oidc", "unverified", "", target, 403), "email_unverified")
+	request("POST", passwordPath, "", credentials, 200)
+	auto := login("oidc", "existing", "", target, 200)["record"].(map[string]any)
+	if auto["id"] != existing["id"] || auto["verified"] != true || auto["name"] != local["name"] || auto["role"] != "player" {
+		t.Fatal("automatic association changed the profile", auto)
+	}
+	request("POST", passwordPath, "", credentials, 400)
+	if _, err := app.FindAuthRecordByToken(oldToken, core.TokenTypeAuth); err == nil {
+		t.Fatal("previous unverified session still valid")
+	}
+	if got := login("oidc", "existing", "", target, 200)["record"].(map[string]any); got["id"] != existing["id"] {
+		t.Fatal("returning identity changed profiles")
+	}
 	if allowRegistration {
 		denied(login("oidc", "player", "", nil, 403), "profile_missing")
 		player := login("oidc", "player", "", signup, 200)
@@ -235,9 +254,11 @@ func testOIDCProfiles(t *testing.T, allowRegistration bool) {
 	request("PUT", adminPath, token, disablePassword, 400)
 	second := map[string]string{"clientId": "wisp", "clientSecret": "test-client-secret", "issuer": provider.URL + "/second/.well-known/openid-configuration", "displayName": "Second"}
 	request("PUT", primary+"2", token, second, 200)
-	denied(login("oidc2", "admin", "", selected, 403), "link_required")
-	login("oidc2", "admin", token, nil, 200)
-	login("oidc2", "admin", "", selected, 200)
+	autoAdmin := login("oidc2", "admin", "", selected, 200)["record"].(map[string]any)
+	if autoAdmin["id"] != admin["id"] || autoAdmin["role"] != "admin" {
+		t.Fatal("administrator access not preserved", autoAdmin)
+	}
+	request("POST", passwordPath, "", password, 200)
 	manual := map[string]string{"clientId": "wisp", "clientSecret": "test-client-secret", "authURL": provider.URL + "/authorize", "tokenURL": provider.URL + "/token", "userInfoURL": "http://example.org", "displayName": "Manual"}
 	request("PUT", primary+"3", token, manual, 400)
 	manual["userInfoURL"] = provider.URL + "/userinfo"
@@ -247,7 +268,12 @@ func testOIDCProfiles(t *testing.T, allowRegistration bool) {
 	}
 	login("oidc3", "admin", token, nil, 200)
 	request("DELETE", primary+"3", token, nil, 200)
+	local["email"] = "direct@example.org"
+	direct := request("POST", usersPath, token, local, 200)
 	request("PUT", adminPath, token, disablePassword, 200)
+	if got := login("oidc", "direct", "", nil, 200)["record"].(map[string]any); got["id"] != direct["id"] {
+		t.Fatal("direct sign-in did not reuse the existing profile")
+	}
 	request("DELETE", primary+"2", token, nil, 400)
 	request("POST", passwordPath, "", password, 403)
 	request("POST", usersPath, "", account, 403)
